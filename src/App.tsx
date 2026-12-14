@@ -106,7 +106,13 @@ export default function App() {
   const nav = (d: 1 | -1) => { setAnchor(shiftAnchor(kind, anchor, d)); setShifted(false); setSelCat(null); };
   const toggleTheme = () => db.settings.put({ key: 'theme', value: dark ? 'light' : 'dark' });
 
-  if (!txs || !cats) return <div className="min-h-[100dvh]" />;
+  if (!txs || !cats) {
+    return (
+      <div className="grid min-h-[100dvh] place-items-center bg-bg text-muted" role="status">
+        Загрузка данных…
+      </div>
+    );
+  }
 
   const iconBtn = 'grid h-10 w-10 place-items-center rounded-full active:bg-white/10';
   const dateInput = 'h-11 w-full min-w-0 rounded-xl bg-white/10 px-3 text-white outline-none [color-scheme:dark]';
