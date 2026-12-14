@@ -1,0 +1,44 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: 242 244 247; --surface: 255 255 255; --ink: 14 23 38;
+  --muted: 100 110 128; --line: 227 231 238; --head: 14 20 32;
+}
+.dark {
+  --bg: 9 12 19; --surface: 20 26 37; --ink: 241 244 249;
+  --muted: 139 149 167; --line: 35 43 58; --head: 14 20 32;
+}
+
+html { -webkit-text-size-adjust: 100%; color-scheme: light; }
+html.dark { color-scheme: dark; }
+body {
+  margin: 0;
+  background: rgb(var(--bg));
+  color: rgb(var(--ink));
+  font-family: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+input, select { font: inherit; font-size: 16px; color: inherit; }
+input::placeholder { color: rgb(var(--muted)); }
+.tabular { font-variant-numeric: tabular-nums; }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slide-in { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.anim-up { animation: sheet-up .28s cubic-bezier(.2,.8,.2,1); }
+.anim-fade { animation: fade-in .2s ease-out; }
+.anim-slide { animation: slide-in .28s cubic-bezier(.2,.8,.2,1); }
+.anim-shake { animation: shake .3s; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-up, .anim-fade, .anim-slide, .anim-shake { animation: none; }
+  * { transition-duration: 0s !important; }
+}
+:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
