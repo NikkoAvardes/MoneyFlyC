@@ -22,9 +22,9 @@ export function Login() {
 
   return (
     <div className="mx-auto min-h-[100dvh] max-w-[460px]">
-      <header className="rounded-b-[28px] bg-head px-6 pb-10 text-white" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 56px)' }}>
-        <h1 className="text-4xl font-bold tracking-tight">Сальдо</h1>
-        <p className="mt-2 text-white/70">Общий учёт доходов и расходов для семьи.</p>
+      <header className="rounded-b-[28px] bg-head px-6 pb-10 text-headfg shadow-sm" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 56px)' }}>
+        <h1 className="text-4xl font-bold tracking-tight">MoneyDay</h1>
+        <p className="mt-2 text-headfg/70">Общий учёт доходов и расходов для семьи.</p>
       </header>
       <form onSubmit={submit} className="space-y-3 p-6">
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Почта" autoComplete="username"

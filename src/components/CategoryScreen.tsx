@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
-import { db, PALETTE } from '../db';
+import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
+import { db, freeColor, PALETTE } from '../db';
 import type { Category, Tx, TxType } from '../types';
 import { uid } from '../utils';
 import { CatBadge, CatIcon, ICON_NAMES } from '../icons';
@@ -12,7 +12,10 @@ function Editor({ cat, type: initType, cats, onClose, onDelete }: {
   const [name, setName] = useState(cat?.name ?? '');
   const [type, setType] = useState<TxType>(cat?.type ?? initType);
   const [icon, setIcon] = useState(cat?.icon ?? 'Tag');
-  const [color, setColor] = useState(cat?.color ?? PALETTE[cats.length % PALETTE.length]);
+  // Цвет, занятый другой категорией того же типа, недоступен; у удалённых категорий цвет свободен.
+  const usedFor = (t: TxType) => new Set(cats.filter((c) => c.type === t && c.id !== cat?.id && !c.deleted).map((c) => c.color));
+  const [color, setColor] = useState(cat?.color ?? freeColor(usedFor(initType)));
+  const used = usedFor(type);
 
   const save = async () => {
     const n = name.trim();
@@ -34,7 +37,7 @@ function Editor({ cat, type: initType, cats, onClose, onDelete }: {
             className="h-12 min-w-0 flex-1 rounded-2xl bg-bg px-4 outline-none" autoFocus={!cat} />
         </div>
         {!cat && (
-          <Segmented value={type} onChange={setType}
+          <Segmented value={type} onChange={(t) => { setType(t); if (usedFor(t).has(color)) setColor(freeColor(usedFor(t))); }}
             options={[{ value: 'expense', label: 'Расход', color: '#E5484D' }, { value: 'income', label: 'Доход', color: '#0E9F63' }]} />
         )}
         <div>
@@ -52,11 +55,18 @@ function Editor({ cat, type: initType, cats, onClose, onDelete }: {
         <div>
           <p className="mb-2 text-sm font-semibold text-muted">Цвет</p>
           <div className="grid grid-cols-8 gap-2">
-            {PALETTE.map((c) => (
-              <button key={c} onClick={() => setColor(c)} aria-label={c}
-                className={`h-8 rounded-full ${color === c ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface' : ''}`} style={{ background: c }} />
-            ))}
+            {PALETTE.map((c) => {
+              const taken = used.has(c);
+              return (
+                <button key={c} disabled={taken} onClick={() => setColor(c)} aria-label={taken ? `${c} (занят)` : c}
+                  className={`grid h-8 place-items-center rounded-full ${taken ? 'opacity-25' : ''} ${color === c ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface' : ''}`}
+                  style={{ background: c }}>
+                  {taken && <X size={14} className="text-white" />}
+                </button>
+              );
+            })}
           </div>
+          <p className="mt-2 text-xs text-muted">Цвета, уже занятые другими категориями этого типа, отмечены крестиком.</p>
         </div>
         <Btn tone="ink" disabled={!name.trim()} onClick={save}>{cat ? 'Сохранить' : 'Создать категорию'}</Btn>
         {cat && (

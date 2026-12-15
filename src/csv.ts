@@ -1,4 +1,4 @@
-import { db, PALETTE } from './db';
+import { db, freeColor } from './db';
 import type { Category, Tx, TxType } from './types';
 import { pad, round2, uid } from './utils';
 
@@ -117,7 +117,10 @@ export async function runImport(rows: ImportRow[], mode: 'merge' | 'replace') {
       expense: Math.max(-1, ...cats.filter((c) => c.type === 'expense').map((c) => c.order)) + 1,
       income: Math.max(-1, ...cats.filter((c) => c.type === 'income').map((c) => c.order)) + 1,
     };
-    let colorIdx = cats.length;
+    const usedColors = {
+      expense: new Set(cats.filter((c) => c.type === 'expense').map((c) => c.color)),
+      income: new Set(cats.filter((c) => c.type === 'income').map((c) => c.color)),
+    };
     const existing = new Set<string>(
       mode === 'merge' ? ((await db.transactions.toArray()).filter((t) => !t.deleted).map((t) => t.importHash).filter(Boolean) as string[]) : [],
     );
@@ -130,8 +133,10 @@ export async function runImport(rows: ImportRow[], mode: 'merge' | 'replace') {
       let id = map.get(key);
       if (!id) {
         id = uid(); map.set(key, id);
+        const color = freeColor(usedColors[r.type]);
+        usedColors[r.type].add(color);
         newCats.push({ id, name: r.category, type: r.type, icon: guessIcon(r.category, r.type),
-          color: PALETTE[colorIdx++ % PALETTE.length], isHidden: false, order: order[r.type]++ });
+          color, isHidden: false, order: order[r.type]++ });
       }
       if (existing.has(r.hash)) { skipped++; return; }
       existing.add(r.hash);

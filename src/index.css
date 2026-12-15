@@ -4,11 +4,11 @@
 
 :root {
   --bg: 242 244 247; --surface: 255 255 255; --ink: 14 23 38;
-  --muted: 100 110 128; --line: 227 231 238; --head: 14 20 32;
+  --muted: 100 110 128; --line: 227 231 238; --head: 255 255 255; --headfg: 14 23 38;
 }
 .dark {
   --bg: 9 12 19; --surface: 20 26 37; --ink: 241 244 249;
-  --muted: 139 149 167; --line: 35 43 58; --head: 14 20 32;
+  --muted: 139 149 167; --line: 35 43 58; --head: 14 20 32; --headfg: 255 255 255;
 }
 
 html { -webkit-text-size-adjust: 100%; color-scheme: light; }

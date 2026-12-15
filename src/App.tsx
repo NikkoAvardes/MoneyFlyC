@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ChevronLeft, ChevronRight, Cloud, CloudOff, Database, Moon, RefreshCw, Search, Sun, Tags, X } from 'lucide-react';
-import { db } from './db';
+import { db, migrateColors } from './db';
 import { CLOUD_ENABLED } from './config';
 import { startAutoSync, syncNow, useAuth, useSyncState } from './sync';
 import { Login } from './components/Login';
@@ -54,6 +54,7 @@ function Main({ email }: { email?: string }) {
   const dark = chosen ? chosen === 'dark' : sysDark;
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0E1420' : '#FFFFFF');
     try { chosen ? localStorage.setItem('saldo-theme', chosen) : localStorage.removeItem('saldo-theme'); } catch { /* ignore */ }
   }, [dark, chosen]);
 
@@ -67,6 +68,9 @@ function Main({ email }: { email?: string }) {
       setShifted(true);
     }
   }, [txs]);
+
+  // Однократно делает цвета категорий различимыми (старые данные из первой версии).
+  useEffect(() => { if (cats?.length) void migrateColors(); }, [cats?.length]);
 
   const range = getRange(kind, anchor, cFrom, cTo);
   const tokens = query.trim().toLocaleLowerCase('ru').split(/\s+/).filter(Boolean);
@@ -113,22 +117,22 @@ function Main({ email }: { email?: string }) {
 
   if (!txs || !cats) return <div className="min-h-[100dvh]" />;
 
-  const iconBtn = 'grid h-10 w-10 place-items-center rounded-full active:bg-white/10';
-  const dateInput = 'h-11 w-full min-w-0 rounded-xl bg-white/10 px-3 text-white outline-none [color-scheme:dark]';
+  const iconBtn = 'grid h-10 w-10 place-items-center rounded-full active:bg-headfg/10';
+  const dateInput = 'h-11 w-full min-w-0 rounded-xl bg-headfg/10 px-3 text-headfg outline-none';
 
   return (
     <div className="mx-auto min-h-[100dvh] max-w-[460px]">
       {/* ---------- шапка ---------- */}
-      <header className="rounded-b-[28px] bg-head px-4 pb-4 text-white"
+      <header className="rounded-b-[28px] bg-head px-4 pb-4 text-headfg shadow-sm"
         style={{ paddingTop: 'calc(env(safe-area-inset-top) + 10px)' }}>
         <div className="flex items-center justify-between">
-          <h1 className="text-[22px] font-bold tracking-tight">Сальдо</h1>
+          <h1 className="text-[22px] font-bold tracking-tight">MoneyDay</h1>
           <div className="flex gap-1">
             {CLOUD_ENABLED && (
               <button className={iconBtn} aria-label="Синхронизация" onClick={() => syncNow()}>
                 {sync.status === 'syncing' ? <RefreshCw size={20} className="animate-spin" />
                   : sync.status === 'idle' ? <Cloud size={21} />
-                  : <CloudOff size={21} className={sync.status === 'error' ? 'text-[#ff8a8f]' : ''} />}
+                  : <CloudOff size={21} className={sync.status === 'error' ? 'text-coral' : ''} />}
               </button>
             )}
             <button className={iconBtn} aria-label="Категории" onClick={() => setScreen('cats')}><Tags size={21} /></button>
@@ -140,7 +144,7 @@ function Main({ email }: { email?: string }) {
         <div className="no-scrollbar -mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4">
           {KINDS.map(({ k, l }) => (
             <button key={k} onClick={() => changeKind(k)}
-              className={`h-9 shrink-0 rounded-full px-4 text-sm font-semibold transition ${kind === k ? 'bg-white text-head' : 'bg-white/10 text-white/80'}`}>{l}</button>
+              className={`h-9 shrink-0 rounded-full px-4 text-sm font-semibold transition ${kind === k ? 'bg-headfg text-head' : 'bg-headfg/10 text-headfg/80'}`}>{l}</button>
           ))}
         </div>
 
@@ -148,7 +152,7 @@ function Main({ email }: { email?: string }) {
           {kind === 'custom' ? (
             <div className="flex items-center gap-2">
               <input type="date" value={cFrom} onChange={(e) => e.target.value && setCFrom(e.target.value)} className={dateInput} aria-label="С даты" />
-              <span className="text-white/60">—</span>
+              <span className="text-headfg/60">—</span>
               <input type="date" value={cTo} onChange={(e) => e.target.value && setCTo(e.target.value)} className={dateInput} aria-label="По дату" />
             </div>
           ) : (
@@ -160,11 +164,11 @@ function Main({ email }: { email?: string }) {
           )}
         </div>
 
-        <label className="mt-3 flex h-12 items-center gap-2 rounded-2xl bg-white/12 px-3.5 ring-1 ring-white/15 focus-within:ring-2 focus-within:ring-white/60">
-          <Search size={19} className="shrink-0 text-white/70" />
+        <label className="mt-3 flex h-12 items-center gap-2 rounded-2xl bg-headfg/[.08] px-3.5 ring-1 ring-headfg/15 focus-within:ring-2 focus-within:ring-headfg/50">
+          <Search size={19} className="shrink-0 text-headfg/60" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск по заметкам и категориям"
-            enterKeyHint="search" className="min-w-0 flex-1 bg-transparent text-white outline-none placeholder:text-white/55" />
-          {query && <button aria-label="Очистить поиск" onClick={() => setQuery('')} className="grid h-7 w-7 place-items-center rounded-full bg-white/15"><X size={15} /></button>}
+            enterKeyHint="search" className="min-w-0 flex-1 bg-transparent text-headfg outline-none placeholder:text-headfg/50" />
+          {query && <button aria-label="Очистить поиск" onClick={() => setQuery('')} className="grid h-7 w-7 place-items-center rounded-full bg-headfg/15"><X size={15} /></button>}
         </label>
       </header>
 
@@ -199,23 +203,27 @@ function Main({ email }: { email?: string }) {
         </Donut>
 
         {slices.length > 0 && (
-          <div className="divide-y divide-line overflow-hidden rounded-3xl bg-surface">
-            {slices.map((s) => (
-              <button key={s.id} onClick={() => setSelCat(selCat === s.id ? null : s.id)}
-                className={`flex w-full items-center gap-3 px-4 py-2.5 text-left transition ${selCat === s.id ? 'bg-bg' : ''}`}>
-                <CatBadge icon={s.cat.icon} color={s.cat.color} size={38} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{s.cat.name}</span>
-                  <span className="mt-1 block h-1 overflow-hidden rounded-full bg-line">
-                    <span className="block h-full rounded-full" style={{ width: `${(s.value / tabTotal) * 100}%`, background: s.cat.color }} />
+          <div className="space-y-2">
+            {slices.map((s) => {
+              const on = selCat === s.id;
+              return (
+                <button key={s.id} onClick={() => setSelCat(on ? null : s.id)}
+                  className={`flex w-full items-center gap-3 rounded-2xl bg-surface px-4 py-2.5 text-left transition duration-200 ${on ? '-translate-y-0.5 scale-[1.02]' : selCat ? 'opacity-55' : ''}`}
+                  style={on ? { boxShadow: `0 0 0 2px ${s.cat.color}, 0 10px 22px -10px ${s.cat.color}` } : undefined}>
+                  <CatBadge icon={s.cat.icon} color={s.cat.color} size={38} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{s.cat.name}</span>
+                    <span className="mt-1 block h-1 overflow-hidden rounded-full bg-line">
+                      <span className="block h-full rounded-full" style={{ width: `${(s.value / tabTotal) * 100}%`, background: s.cat.color }} />
+                    </span>
                   </span>
-                </span>
-                <span className="text-right">
-                  <span className="tabular block font-semibold">{money(s.value)}</span>
-                  <span className="tabular block text-xs text-muted">{Math.round((s.value / tabTotal) * 100)}%</span>
-                </span>
-              </button>
-            ))}
+                  <span className="text-right">
+                    <span className="tabular block font-semibold">{money(s.value)}</span>
+                    <span className="tabular block text-xs text-muted">{Math.round((s.value / tabTotal) * 100)}%</span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
         )}
 

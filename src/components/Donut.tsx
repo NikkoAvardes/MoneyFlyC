@@ -17,10 +17,10 @@ export function Donut({ items, selected, onSelect, children }: {
           const len = (it.value / total) * C;
           const gap = items.length > 1 ? 3 : 0;
           const el = (
-            <circle key={it.id} cx="132" cy="132" r={R} fill="none" stroke={it.color} strokeWidth={SW}
+            <circle key={it.id} cx="132" cy="132" r={R} fill="none" stroke={it.color} strokeWidth={selected === it.id ? SW + 8 : SW}
               strokeDasharray={`${Math.max(len - gap, 0.5)} ${C}`} strokeDashoffset={-offset}
               opacity={selected && selected !== it.id ? 0.25 : 1}
-              style={{ transition: 'stroke-dasharray .5s ease, stroke-dashoffset .5s ease, opacity .2s', cursor: 'pointer' }}
+              style={{ transition: 'stroke-dasharray .5s ease, stroke-dashoffset .5s ease, opacity .2s, stroke-width .2s', cursor: 'pointer' }}
               onClick={() => onSelect(selected === it.id ? null : it.id)} />
           );
           offset += len;

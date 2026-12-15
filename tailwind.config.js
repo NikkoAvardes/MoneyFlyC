@@ -6,7 +6,7 @@ export default {
   theme: {
     extend: {
       colors: {
-        bg: v('bg'), surface: v('surface'), ink: v('ink'), muted: v('muted'), line: v('line'), head: v('head'),
+        bg: v('bg'), surface: v('surface'), ink: v('ink'), muted: v('muted'), line: v('line'), head: v('head'), headfg: v('headfg'),
         coral: '#E5484D', emerald: '#0E9F63',
       },
     },
