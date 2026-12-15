@@ -93,9 +93,9 @@ export interface Plan {
 }
 
 export async function makePlan(p: { rows: ImportRow[]; bad: number }): Promise<Plan> {
-  const cats = await db.categories.toArray();
+  const cats = (await db.categories.toArray()).filter((c) => !c.deleted);
   const known = new Set(cats.map((c) => `${c.type}:${c.name.toLowerCase()}`));
-  const hashes = new Set((await db.transactions.toArray()).map((t) => t.importHash).filter(Boolean));
+  const hashes = new Set((await db.transactions.toArray()).filter((t) => !t.deleted).map((t) => t.importHash).filter(Boolean));
   const newMap = new Map<string, { name: string; type: TxType }>();
   let from = '9999-99-99', to = '0000-00-00', dupCount = 0;
   for (const r of p.rows) {
@@ -110,8 +110,8 @@ export async function makePlan(p: { rows: ImportRow[]; bad: number }): Promise<P
 
 export async function runImport(rows: ImportRow[], mode: 'merge' | 'replace') {
   return db.transaction('rw', db.transactions, db.categories, async () => {
-    if (mode === 'replace') await db.transactions.clear();
-    const cats = await db.categories.toArray();
+    if (mode === 'replace') await db.transactions.toCollection().modify({ deleted: true });
+    const cats = (await db.categories.toArray()).filter((c) => !c.deleted);
     const map = new Map(cats.map((c) => [`${c.type}:${c.name.toLowerCase()}`, c.id]));
     const order = {
       expense: Math.max(-1, ...cats.filter((c) => c.type === 'expense').map((c) => c.order)) + 1,
@@ -119,7 +119,7 @@ export async function runImport(rows: ImportRow[], mode: 'merge' | 'replace') {
     };
     let colorIdx = cats.length;
     const existing = new Set<string>(
-      mode === 'merge' ? ((await db.transactions.toArray()).map((t) => t.importHash).filter(Boolean) as string[]) : [],
+      mode === 'merge' ? ((await db.transactions.toArray()).filter((t) => !t.deleted).map((t) => t.importHash).filter(Boolean) as string[]) : [],
     );
     const newCats: Category[] = [];
     const add: Tx[] = [];
@@ -146,7 +146,9 @@ export async function runImport(rows: ImportRow[], mode: 'merge' | 'replace') {
 /* ---------- Экспорт / восстановление ---------- */
 export async function buildBackupJson(): Promise<string> {
   const [transactions, categories, settings] = await Promise.all([
-    db.transactions.toArray(), db.categories.orderBy('order').toArray(), db.settings.toArray(),
+    db.transactions.filter((t) => !t.deleted).toArray(),
+    db.categories.orderBy('order').filter((c) => !c.deleted).toArray(),
+    db.settings.filter((s) => s.key === 'theme').toArray(),
   ]);
   return JSON.stringify({ app: 'saldo', version: 1, exportedAt: new Date().toISOString(), currency: 'EUR', settings, categories, transactions }, null, 1);
 }
@@ -161,16 +163,18 @@ export async function restoreBackup(text: string) {
   const j = JSON.parse(text);
   inspectBackup(text);
   await db.transaction('rw', db.transactions, db.categories, db.settings, async () => {
-    await db.transactions.clear(); await db.categories.clear();
-    await db.categories.bulkAdd(j.categories as Category[]);
-    await db.transactions.bulkAdd(j.transactions as Tx[]);
-    if (Array.isArray(j.settings)) await db.settings.bulkPut(j.settings);
+    await db.transactions.toCollection().modify({ deleted: true });
+    await db.categories.toCollection().modify({ deleted: true });
+    const now = Date.now() + 1;
+    await db.categories.bulkPut((j.categories as Category[]).map((c) => ({ ...c, deleted: false, updatedAt: now })));
+    await db.transactions.bulkPut((j.transactions as Tx[]).map((t) => ({ ...t, deleted: false, updatedAt: now })));
+    if (Array.isArray(j.settings)) await db.settings.bulkPut(j.settings.filter((s: { key: string }) => s.key === 'theme'));
   });
 }
 
 const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
 export async function buildCsv(): Promise<string> {
-  const [txs, cats] = await Promise.all([db.transactions.toArray(), db.categories.toArray()]);
+  const [txs, cats] = await Promise.all([db.transactions.filter((t) => !t.deleted).toArray(), db.categories.toArray()]);
   const name = new Map(cats.map((c) => [c.id, c.name]));
   txs.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.createdAt - b.createdAt));
   const lines = ['date;account;category;amount;currency;converted amount;currency;description'];

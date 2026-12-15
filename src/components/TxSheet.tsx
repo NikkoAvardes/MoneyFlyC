@@ -153,7 +153,7 @@ export function TxSheet({ init, cats, txs, onClose }: { init: Init; cats: Catego
           <p className="text-sm text-muted">{money(editing.amount)} от {fmtDate(editing.date)}. Это действие нельзя отменить.</p>
           <div className="flex gap-2">
             <Btn onClick={() => setAskDelete(false)}>Отмена</Btn>
-            <Btn tone="coral" onClick={async () => { await db.transactions.delete(editing.id); onClose(); }}>Удалить</Btn>
+            <Btn tone="coral" onClick={async () => { await db.transactions.update(editing.id, { deleted: true }); onClose(); }}>Удалить</Btn>
           </div>
         </Confirm>
       )}

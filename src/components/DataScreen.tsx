@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, FileJson, FileSpreadsheet, Upload } from 'lucide-react';
 import { buildBackupJson, buildCsv, inspectBackup, makePlan, parseMonefy, restoreBackup, runImport, saveFile, type Plan } from '../csv';
+import { CLOUD_ENABLED } from '../config';
+import { signOut, syncNow, useSyncState } from '../sync';
 import { fmtDate, todayStr } from '../utils';
 import { Btn, Confirm, Screen } from './ui';
 
@@ -8,7 +10,12 @@ type Pending =
   | { kind: 'csv'; name: string; plan: Plan }
   | { kind: 'json'; name: string; text: string; tx: number; cats: number };
 
-export function DataScreen({ txCount, catCount, onBack }: { txCount: number; catCount: number; onBack: () => void }) {
+export function DataScreen({ txCount, catCount, email, onBack }: { txCount: number; catCount: number; email?: string; onBack: () => void }) {
+  const sync = useSyncState();
+  const syncText = sync.status === 'syncing' ? 'Идёт синхронизация…'
+    : sync.status === 'error' ? (sync.error ?? 'Ошибка синхронизации.')
+    : sync.status === 'offline' ? 'Нет связи. Изменения сохранены на телефоне и уйдут в облако позже.'
+    : sync.last ? `Последняя синхронизация: ${new Date(sync.last).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}` : 'Ещё не синхронизировано.';
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [mode, setMode] = useState<'merge' | 'replace'>('merge');
@@ -75,6 +82,20 @@ export function DataScreen({ txCount, catCount, onBack }: { txCount: number; cat
       )}
 
       <section className="space-y-3 rounded-3xl bg-surface p-4">
+        <h3 className="text-lg font-bold">Облачная синхронизация</h3>
+        {CLOUD_ENABLED ? (
+          <>
+            <p className="text-sm text-muted">Аккаунт: <b className="text-ink">{email ?? 'вы вошли'}</b></p>
+            <p className={`text-sm ${sync.status === 'error' ? 'font-medium text-coral' : 'text-muted'}`}>{syncText}</p>
+            <Btn tone="ink" disabled={sync.status === 'syncing'} onClick={() => syncNow()}>Синхронизировать сейчас</Btn>
+            <Btn onClick={() => signOut()}>Выйти из аккаунта</Btn>
+          </>
+        ) : (
+          <p className="text-sm text-muted">Облако не подключено: данные хранятся только на этом устройстве.</p>
+        )}
+      </section>
+
+      <section className="space-y-3 rounded-3xl bg-surface p-4">
         <h3 className="text-lg font-bold">Загрузить данные</h3>
         <p className="text-sm text-muted">Файл monefy.csv из Monefy или резервная копия .json из этого приложения. Счета при импорте игнорируются: всё идёт в общий баланс.</p>
         <input ref={fileRef} type="file" accept=".csv,.json,.txt,text/csv,application/json,text/plain" className="hidden"
@@ -104,7 +125,7 @@ export function DataScreen({ txCount, catCount, onBack }: { txCount: number; cat
                 ) : <p className="text-sm text-muted">Все категории из файла уже есть.</p>}
               </div>
               <div className="space-y-2">
-                {([['merge', 'Добавить только новые', 'Дубликаты будут пропущены'], ['replace', 'Очистить операции и загрузить заново', 'Все текущие операции будут удалены']] as const).map(([v, t, d]) => (
+                {([['merge', 'Добавить только новые', 'Дубликаты будут пропущены'], ['replace', 'Очистить операции и загрузить заново', CLOUD_ENABLED ? 'Все текущие операции будут удалены, в том числе у второго пользователя' : 'Все текущие операции будут удалены']] as const).map(([v, t, d]) => (
                   <label key={v} className={`flex cursor-pointer items-start gap-3 rounded-2xl p-3 ${mode === v ? 'bg-bg ring-2 ring-ink' : 'bg-bg'}`}>
                     <input type="radio" name="mode" checked={mode === v} onChange={() => setMode(v)} className="mt-1 h-4 w-4 accent-[#0E1726]" />
                     <span><span className="block font-semibold">{t}</span><span className="text-sm text-muted">{d}</span></span>
@@ -140,7 +161,7 @@ export function DataScreen({ txCount, catCount, onBack }: { txCount: number; cat
 
       <section className="space-y-2 rounded-3xl bg-surface p-4 text-sm">
         <h3 className="text-lg font-bold">Хранилище</h3>
-        <p className="text-muted">Операций: {txCount}, категорий: {catCount}. Данные лежат только в браузере этого устройства.</p>
+        <p className="text-muted">Операций: {txCount}, категорий: {catCount}. {CLOUD_ENABLED ? 'Копия хранится на этом устройстве и синхронизируется с облаком.' : 'Данные лежат только в браузере этого устройства.'}</p>
         <p className={persisted ? 'font-medium text-emerald' : 'text-muted'}>
           {persisted === null ? 'Статус защиты от очистки неизвестен.' : persisted ? 'Постоянное хранилище включено: iOS не удалит данные при нехватке памяти.' : 'Постоянное хранилище не подтверждено. Установите приложение на экран «Домой» и делайте резервные копии.'}
         </p>

@@ -102,8 +102,8 @@ export function CategoryScreen({ cats, txs, onBack }: { cats: Category[]; txs: T
   const remove = async (c: Category, mode: 'move' | 'purge' | 'plain') => {
     await db.transaction('rw', db.categories, db.transactions, async () => {
       if (mode === 'move') await db.transactions.where('categoryId').equals(c.id).modify({ categoryId: target });
-      if (mode === 'purge') await db.transactions.where('categoryId').equals(c.id).delete();
-      await db.categories.delete(c.id);
+      if (mode === 'purge') await db.transactions.where('categoryId').equals(c.id).modify({ deleted: true });
+      await db.categories.update(c.id, { deleted: true });
     });
     setDel(null);
   };

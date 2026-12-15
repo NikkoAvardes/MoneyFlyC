@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ChevronLeft, ChevronRight, Database, Moon, Search, Sun, Tags, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Cloud, CloudOff, Database, Moon, RefreshCw, Search, Sun, Tags, X } from 'lucide-react';
 import { db } from './db';
+import { CLOUD_ENABLED } from './config';
+import { startAutoSync, syncNow, useAuth, useSyncState } from './sync';
+import { Login } from './components/Login';
 import type { Category, PeriodKind, Tx, TxType } from './types';
 import { dayHeading, getRange, money, periodLabel, round2, shiftAnchor, todayStr, toStr } from './utils';
 import { CatBadge } from './icons';
@@ -18,9 +21,11 @@ const KINDS: { k: PeriodKind; l: string }[] = [
 const PAGE = 80;
 const FALLBACK: Category = { id: '', name: 'Без категории', type: 'expense', icon: 'Tag', color: '#94A3B8', isHidden: false, order: 0 };
 
-export default function App() {
-  const txs = useLiveQuery(() => db.transactions.toArray(), []);
-  const cats = useLiveQuery(() => db.categories.orderBy('order').toArray(), []);
+function Main({ email }: { email?: string }) {
+  const txs = useLiveQuery(() => db.transactions.filter((t) => !t.deleted).toArray(), []);
+  const cats = useLiveQuery(() => db.categories.orderBy('order').filter((c) => !c.deleted).toArray(), []);
+  const sync = useSyncState();
+  useEffect(() => (CLOUD_ENABLED ? startAutoSync() : undefined), []);
   const themeRow = useLiveQuery(() => db.settings.get('theme'), []);
   const T = useMemo(() => txs ?? [], [txs]);
   const C = useMemo(() => cats ?? [], [cats]);
@@ -119,6 +124,13 @@ export default function App() {
         <div className="flex items-center justify-between">
           <h1 className="text-[22px] font-bold tracking-tight">Сальдо</h1>
           <div className="flex gap-1">
+            {CLOUD_ENABLED && (
+              <button className={iconBtn} aria-label="Синхронизация" onClick={() => syncNow()}>
+                {sync.status === 'syncing' ? <RefreshCw size={20} className="animate-spin" />
+                  : sync.status === 'idle' ? <Cloud size={21} />
+                  : <CloudOff size={21} className={sync.status === 'error' ? 'text-[#ff8a8f]' : ''} />}
+              </button>
+            )}
             <button className={iconBtn} aria-label="Категории" onClick={() => setScreen('cats')}><Tags size={21} /></button>
             <button className={iconBtn} aria-label="Импорт и экспорт" onClick={() => setScreen('data')}><Database size={21} /></button>
             <button className={iconBtn} aria-label="Сменить тему" onClick={toggleTheme}>{dark ? <Sun size={21} /> : <Moon size={21} />}</button>
@@ -272,7 +284,15 @@ export default function App() {
 
       {sheet && <TxSheet key={'tx' in sheet ? sheet.tx.id : sheet.type} init={sheet} cats={C} txs={T} onClose={() => setSheet(null)} />}
       {screen === 'cats' && <CategoryScreen cats={C} txs={T} onBack={() => setScreen('main')} />}
-      {screen === 'data' && <DataScreen txCount={T.length} catCount={C.length} onBack={() => setScreen('main')} />}
+      {screen === 'data' && <DataScreen txCount={T.length} catCount={C.length} email={email} onBack={() => setScreen('main')} />}
     </div>
   );
+}
+
+export default function App() {
+  const auth = useAuth();
+  if (!CLOUD_ENABLED) return <Main />;
+  if (auth.status === 'loading') return <div className="min-h-[100dvh]" />;
+  if (auth.status === 'out') return <Login />;
+  return <Main email={auth.email} />;
 }

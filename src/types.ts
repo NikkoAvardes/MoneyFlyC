@@ -9,6 +9,8 @@ export interface Tx {
   date: string; // YYYY-MM-DD
   createdAt: number;
   importHash?: string;
+  updatedAt?: number; // для синхронизации
+  deleted?: boolean; // «надгробие» вместо физического удаления
 }
 
 export interface Category {
@@ -19,6 +21,8 @@ export interface Category {
   color: string;
   isHidden: boolean;
   order: number;
+  updatedAt?: number;
+  deleted?: boolean;
 }
 
 export type PeriodKind = 'day' | 'week' | 'month' | 'year' | 'all' | 'custom';

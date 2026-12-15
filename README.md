@@ -12,4 +12,9 @@ React + TypeScript + Vite + Tailwind + Dexie (IndexedDB). Работает оф�
 2. Settings → Pages → Source: **GitHub Actions**.
 3. Дождитесь зелёной галочки во вкладке Actions.
 4. Откройте `https://<username>.github.io/<repo-name>/` в Safari на iPhone → «Поделиться» → «На экран „Домой“».
-# MoneyFlyC
+
+## Облачная синхронизация (Supabase)
+1. Создайте проект на supabase.com, выполните `supabase/schema.sql` в SQL Editor.
+2. Authentication → Users → Add user (с галочкой Auto Confirm) для каждого члена семьи; в Sign In / Providers отключите регистрацию новых пользователей.
+3. Впишите Project URL и anon (publishable) key в `src/config.ts`.
+4. Закоммитьте изменения — сайт пересоберётся сам.

@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import type { Category, Tx } from './types';
 import { uid } from './utils';
+import { CLOUD_ENABLED } from './config';
 
 export interface Setting { key: string; value: unknown }
 
@@ -15,9 +16,33 @@ class AppDB extends Dexie {
       categories: 'id, type, order',
       settings: 'key',
     });
+    this.version(2).stores({
+      transactions: 'id, type, categoryId, date, createdAt, importHash, note, updatedAt',
+      categories: 'id, type, order, updatedAt',
+      settings: 'key',
+    }).upgrade(async (tx) => {
+      await tx.table('transactions').toCollection().modify((t: Tx) => { t.updatedAt = t.createdAt || 1; });
+      await tx.table('categories').toCollection().modify((c: Category) => { c.updatedAt = 1; });
+    });
   }
 }
 export const db = new AppDB();
+
+/** Служебные переключатели синхронизации (не React-состояние). */
+export const syncFlag = { applying: false };
+export const hooks = { onLocalChange: () => {} };
+
+// Автоматически ставим updatedAt при любом локальном изменении и просим синхронизацию.
+for (const t of [db.transactions, db.categories] as any[]) {
+  t.hook('creating', (_k: string, obj: any) => {
+    if (obj.updatedAt == null) obj.updatedAt = Date.now();
+    if (!syncFlag.applying) hooks.onLocalChange();
+  });
+  t.hook('updating', (mods: Record<string, unknown>) => {
+    if (!syncFlag.applying) hooks.onLocalChange();
+    return 'updatedAt' in mods ? undefined : { updatedAt: Date.now() };
+  });
+}
 
 export const PALETTE = [
   '#F59E0B', '#3B82F6', '#8B5CF6', '#14B8A6', '#EC4899', '#EF4444', '#06B6D4', '#84CC16',
@@ -44,8 +69,14 @@ function seed(): Category[] {
   return [...mk(EXPENSE_SEED, 'expense'), ...mk(INCOME_SEED, 'income')];
 }
 
+export async function seedIfEmpty(): Promise<void> {
+  if ((await db.categories.count()) === 0) await db.categories.bulkAdd(seed());
+}
+
 /** Запрашивает постоянное хранилище (iOS не будет чистить IndexedDB) и создаёт стартовые категории. */
 export async function initDb(): Promise<void> {
   try { await navigator.storage?.persist?.(); } catch { /* не критично */ }
-  if ((await db.categories.count()) === 0) await db.categories.bulkAdd(seed());
+  // В облачном режиме стартовые категории создаются только после первой загрузки из облака,
+  // чтобы у двух устройств не появились дубликаты.
+  if (!CLOUD_ENABLED) await seedIfEmpty();
 }
